@@ -6,6 +6,8 @@
 import SwiftUI
 
 struct TorrentRowView: View, Equatable {
+    private static let maxETA = 8_640_000
+
     let name: String
     let progress: Float
     let state: String
@@ -55,7 +57,7 @@ struct TorrentRowView: View, Equatable {
                         .monospacedDigit()
                 }
                 
-                if eta > 0 && eta < 8640000 {
+                if eta > 0 && eta < Self.maxETA {
                     Text("•").foregroundColor(.gray)
                     Text("\(formatter.getFormattedTime(time: eta)) \(NSLocalizedString("remaining", comment: "remaining time"))")
                         .monospacedDigit()
@@ -75,6 +77,13 @@ struct TorrentRowView: View, Equatable {
             HStack(spacing: 2) {
                 Image(systemName: "arrow.up.arrow.down")
                 Text("\(String(format: "%.2f", ratio))")
+                    .monospacedDigit()
+            }
+
+            let isPaused = state == "pausedUP" || state == "stoppedUP" || state.contains("paused") || state.contains("stopped")
+            if !isPaused && eta > 0 && eta < Self.maxETA {
+                Text("•").foregroundColor(.gray)
+                Text("\(formatter.getFormattedTime(time: eta)) \(NSLocalizedString("remaining", comment: "remaining time"))")
                     .monospacedDigit()
             }
         }

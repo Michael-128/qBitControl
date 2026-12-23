@@ -8,6 +8,8 @@ import Combine
 
 @MainActor
 class TorrentDetailsViewModel: ObservableObject {
+    static let maxETA = 8_640_000
+
     @Published public var torrent: Torrent
     
     @Published public var isDeleteAlert: Bool = false
@@ -126,7 +128,10 @@ class TorrentDetailsViewModel: ObservableObject {
         }
         return NSLocalizedString("None", comment: "")
     }
-    func getETA() -> String { torrent.progress < 1 ? formatter.getFormattedTime(time: torrent.eta) : "-" }
+    func getETA() -> String {
+        guard !isPaused(), torrent.eta > 0, torrent.eta < Self.maxETA else { return "-" }
+        return formatter.getFormattedTime(time: torrent.eta)
+    }
     
     func isPaused() -> Bool { state == .paused }
     func isForceStart() -> Bool { state == .forceStart }
