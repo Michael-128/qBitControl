@@ -579,7 +579,7 @@ class qBittorrentClient: TorrentClientProtocol {
             queryItems: [
                 URLQueryItem(name: "pattern", value: pattern),
                 URLQueryItem(name: "category", value: category),
-                URLQueryItem(name: "plugins", value: String(plugins))
+                URLQueryItem(name: "plugins", value: plugins ? "enabled" : "all")
             ],
             cookie: self.cookie
         )

@@ -93,6 +93,7 @@
 		909EE5A72CDD3B51002403DF /* TorrentAddError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 909EE5A82CDD3B51002403DF /* TorrentAddError.swift */; };
 		909EE5A92CDD3B51002403DF /* ConnectionBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 909EE5AA2CDD3B51002403DF /* ConnectionBannerView.swift */; };
 		909EE5AB2CDD3B51002403DF /* qBitDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 909EE5AC2CDD3B51002403DF /* qBitDataTests.swift */; };
+		D0D825C232C9DA639126099E /* SearchClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC029402F92BA78737D0B05A /* SearchClientTests.swift */; };
 		909EE5AF2CDD3B51002403DF /* LoggablePayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 909EE5B02CDD3B51002403DF /* LoggablePayload.swift */; };
 		909EE5B12CDD3B51002403DF /* AppLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 909EE5B22CDD3B51002403DF /* AppLogger.swift */; };
 		909EE5B32CDD3B51002403DF /* LogAnonymizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 909EE5B42CDD3B51002403DF /* LogAnonymizer.swift */; };
@@ -245,6 +246,7 @@
 		909EE5A82CDD3B51002403DF /* TorrentAddError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TorrentAddError.swift; sourceTree = "<group>"; };
 		909EE5AA2CDD3B51002403DF /* ConnectionBannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionBannerView.swift; sourceTree = "<group>"; };
 		909EE5AC2CDD3B51002403DF /* qBitDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = qBitDataTests.swift; sourceTree = "<group>"; };
+		AC029402F92BA78737D0B05A /* SearchClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchClientTests.swift; sourceTree = "<group>"; };
 		909EE5B02CDD3B51002403DF /* LoggablePayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoggablePayload.swift; sourceTree = "<group>"; };
 		909EE5B22CDD3B51002403DF /* AppLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLogger.swift; sourceTree = "<group>"; };
 		909EE5B42CDD3B51002403DF /* LogAnonymizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogAnonymizer.swift; sourceTree = "<group>"; };
@@ -643,6 +645,7 @@
 				90EF6A4E29093142001E9EFB /* TorrentListHelperViewModelTests.swift */,
 				90EF6A4E29093142001E9EF2 /* NetworkClientTests.swift */,
 				909EE5AC2CDD3B51002403DF /* qBitDataTests.swift */,
+				AC029402F92BA78737D0B05A /* SearchClientTests.swift */,
 				909EE5BC2CDD3B51002403DF /* LoggingTests.swift */,
 				909EE5CA2CDD3B51002403DF /* AppVersionTrackerTests.swift */,
 				90546326300959DC003755CD /* ServersHelperTests.swift */,
@@ -926,6 +929,7 @@
 				90546327300959DC003755CD /* ServersHelperTests.swift in Sources */,
 				90EF6A4F29093142001E9EF3 /* NetworkClientTests.swift in Sources */,
 				909EE5AB2CDD3B51002403DF /* qBitDataTests.swift in Sources */,
+				D0D825C232C9DA639126099E /* SearchClientTests.swift in Sources */,
 				909EE5BB2CDD3B51002403DF /* LoggingTests.swift in Sources */,
 				909EE5C92CDD3B51002403DF /* AppVersionTrackerTests.swift in Sources */,
 				90546329300959E9003755CD /* ServerAddViewModelTests.swift in Sources */,
