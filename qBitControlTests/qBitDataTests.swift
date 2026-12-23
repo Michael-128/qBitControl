@@ -31,7 +31,8 @@ final class qBitDataTests: XCTestCase {
     @MainActor
     override func setUp() {
         super.setUp()
-        qBitData.shared.connectionStatus = .connected
+        qBitData.shared.resetConnectionState()
+        qBitData.shared.rid = 0
         qBitData.shared.stopPolling()
         ServersHelper.shared.client = nil
         ServersHelper.shared.isLoggedIn = false
@@ -76,16 +77,89 @@ final class qBitDataTests: XCTestCase {
     }
     
     @MainActor
-    func test_getMainData_onFailure_setsStatusToOffline() async {
+    func test_getMainData_onSingleAndSecondFailure_staysConnectedAndPreservesRid() async {
         let mockClient = MockDelayClient()
         mockClient.shouldThrow = true
         ServersHelper.shared.client = mockClient
         ServersHelper.shared.isLoggedIn = true
-        
+        qBitData.shared.rid = 42
+
         await qBitData.shared.getMainData()
-        
-        XCTAssertEqual(mockClient.fetchCount, 1)
+        XCTAssertEqual(qBitData.shared.consecutiveFailures, 1)
+        XCTAssertEqual(qBitData.shared.connectionStatus, .connected)
+        XCTAssertEqual(qBitData.shared.rid, 42)
+
+        await qBitData.shared.getMainData()
+        XCTAssertEqual(qBitData.shared.consecutiveFailures, 2)
+        XCTAssertEqual(qBitData.shared.connectionStatus, .connected)
+        XCTAssertEqual(qBitData.shared.rid, 42)
+    }
+
+    @MainActor
+    func test_getMainData_onThirdConsecutiveFailure_setsStatusToOfflineAndResetsRid() async {
+        let mockClient = MockDelayClient()
+        mockClient.shouldThrow = true
+        ServersHelper.shared.client = mockClient
+        ServersHelper.shared.isLoggedIn = true
+        qBitData.shared.rid = 42
+
+        for _ in 0..<qBitData.offlineFailureThreshold {
+            await qBitData.shared.getMainData()
+        }
+
+        XCTAssertEqual(mockClient.fetchCount, qBitData.offlineFailureThreshold)
         XCTAssertEqual(qBitData.shared.connectionStatus, .offline)
+        XCTAssertEqual(qBitData.shared.rid, 0)
+    }
+
+    @MainActor
+    func test_getMainData_successAfterFailures_resetsConsecutiveFailureCount() async {
+        let mockClient = MockDelayClient()
+        mockClient.shouldThrow = true
+        ServersHelper.shared.client = mockClient
+        ServersHelper.shared.isLoggedIn = true
+
+        await qBitData.shared.getMainData()
+        await qBitData.shared.getMainData()
+        XCTAssertEqual(qBitData.shared.consecutiveFailures, 2)
+        XCTAssertEqual(qBitData.shared.connectionStatus, .connected)
+
+        mockClient.shouldThrow = false
+        await qBitData.shared.getMainData()
+        XCTAssertEqual(qBitData.shared.consecutiveFailures, 0)
+        XCTAssertEqual(qBitData.shared.connectionStatus, .connected)
+
+        mockClient.shouldThrow = true
+        await qBitData.shared.getMainData()
+        XCTAssertEqual(qBitData.shared.consecutiveFailures, 1)
+        XCTAssertEqual(qBitData.shared.connectionStatus, .connected)
+    }
+
+    private class MockCancelledClient: MockTorrentClient {
+        var errorToThrow: Error = CancellationError()
+
+        override func getMainData(rid: Int = 0) async throws -> MainData {
+            throw errorToThrow
+        }
+    }
+
+    @MainActor
+    func test_getMainData_onCancellation_doesNotCountAsFailureOrGoOffline() async {
+        let mockClient = MockCancelledClient()
+        ServersHelper.shared.client = mockClient
+        ServersHelper.shared.isLoggedIn = true
+        qBitData.shared.rid = 77
+
+        await qBitData.shared.getMainData()
+        XCTAssertEqual(qBitData.shared.consecutiveFailures, 0)
+        XCTAssertEqual(qBitData.shared.connectionStatus, .connected)
+        XCTAssertEqual(qBitData.shared.rid, 77)
+
+        mockClient.errorToThrow = URLError(.cancelled)
+        await qBitData.shared.getMainData()
+        XCTAssertEqual(qBitData.shared.consecutiveFailures, 0)
+        XCTAssertEqual(qBitData.shared.connectionStatus, .connected)
+        XCTAssertEqual(qBitData.shared.rid, 77)
     }
     
     @MainActor
@@ -164,7 +238,7 @@ final class qBitDataTests: XCTestCase {
         await qBitData.shared.getMainData()
         
         XCTAssertEqual(ServersHelper.shared.refreshClientCallCount, 0)
-        XCTAssertEqual(qBitData.shared.connectionStatus, .offline)
+        XCTAssertEqual(qBitData.shared.connectionStatus, .connected)
     }
     
     @MainActor

@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 
 struct TorrentAddView: View {
@@ -64,6 +65,12 @@ struct TorrentAddView: View {
                     dismissButton: .default(Text("OK"))
                 )
             }
+            .fileImporter(
+                isPresented: $viewModel.isFileImporter,
+                allowedContentTypes: [UTType(filenameExtension: "torrent"), .data].compactMap { $0 },
+                allowsMultipleSelection: true,
+                onCompletion: viewModel.handleTorrentFiles
+            )
         }
     }
     
@@ -108,7 +115,6 @@ struct TorrentAddView: View {
             }
             .navigationTitle("File")
         }
-        .fileImporter(isPresented: $viewModel.isFileImporter, allowedContentTypes: [.data], allowsMultipleSelection: true, onCompletion: viewModel.handleTorrentFiles)
     }
 
     func torrentOptionsView() -> some View {
