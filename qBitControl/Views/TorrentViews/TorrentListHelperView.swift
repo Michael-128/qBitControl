@@ -11,7 +11,7 @@ struct TorrentListHelperView: View {
     
     var body: some View {
         Section(header: torrentListHeader()) {
-            ForEach(viewModel.filteredTorrents, id: \.hash) { torrent in torrentRowView(torrent: torrent) }
+            ForEach(viewModel.visibleTorrents, id: \.hash) { torrent in torrentRowView(torrent: torrent) }
         }
         .onAppear { viewModel.getInitialTorrents() }
         .onDisappear { viewModel.stopTimer() }
@@ -28,10 +28,10 @@ struct TorrentListHelperView: View {
             Text("\(viewModel.filteredTorrents.count) " + NSLocalizedString("Tasks", comment: ""))
             Text("•")
             Image(systemName: "arrow.down")
-            Text("\( formatter.getFormatedSize(size: viewModel.filteredTorrents.compactMap({$0.dlspeed}).reduce(0, +)) )/s")
+            Text("\( formatter.getFormatedSize(size: viewModel.totalDlSpeed) )/s")
             Text("•")
             Image(systemName: "arrow.up")
-            Text("\( formatter.getFormatedSize(size: viewModel.filteredTorrents.compactMap({$0.upspeed}).reduce(0, +)) )/s")
+            Text("\( formatter.getFormatedSize(size: viewModel.totalUpSpeed) )/s")
         }
         .lineLimit(1)
     }
@@ -39,9 +39,16 @@ struct TorrentListHelperView: View {
     
     // Torrent Rows
     
+    @ViewBuilder
     func torrentRowView(torrent: Torrent) -> some View {
-        if(viewModel.isSelectionMode) { return AnyView(torrentSelectionModeRowView(torrent: torrent)) }
-        return AnyView(torrentStandardRowView(torrent: torrent))
+        Group {
+            if viewModel.isSelectionMode {
+                torrentSelectionModeRowView(torrent: torrent)
+            } else {
+                torrentStandardRowView(torrent: torrent)
+            }
+        }
+        .onAppear { viewModel.loadMoreIfNeeded(currentItem: torrent) }
     }
     
     func torrentStandardRowView(torrent: Torrent) -> some View {
@@ -49,6 +56,7 @@ struct TorrentListHelperView: View {
             TorrentDetailsView(torrent: torrent)
         } label: {
             TorrentRowView(name: torrent.name, progress: torrent.progress, state: torrent.state, dlspeed: torrent.dlspeed, upspeed: torrent.upspeed, ratio: torrent.ratio, size: torrent.size, eta: torrent.eta)
+            .equatable()
             .contextMenu() { torrentRowContextMenu(torrent: torrent) }
         }
     }
