@@ -418,7 +418,7 @@ class qBittorrentClient: TorrentClientProtocol {
     func addRSSRefreshItem(path: String) async throws {
         let _: String = try await networkClient.sendRequest(
             path: "/api/v2/rss/refreshItem",
-            queryItems: [URLQueryItem(name: "path", value: path)],
+            queryItems: [URLQueryItem(name: "itemPath", value: path)],
             cookie: self.cookie
         )
     }
@@ -579,7 +579,7 @@ class qBittorrentClient: TorrentClientProtocol {
             queryItems: [
                 URLQueryItem(name: "pattern", value: pattern),
                 URLQueryItem(name: "category", value: category),
-                URLQueryItem(name: "plugins", value: String(plugins))
+                URLQueryItem(name: "plugins", value: plugins ? "enabled" : "all")
             ],
             cookie: self.cookie
         )

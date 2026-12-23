@@ -56,6 +56,8 @@ class TorrentAddViewModel: ObservableObject {
     @Published var isAdding = false
     @Published var isFileLoading = false
     private var pendingFileLoads = 0
+    private var hasInitializedTorrentType = false
+    private var hasFetchedSavePath = false
     
     init(torrentUrls: [URL], magnetOverride: Bool = false, client: TorrentClientProtocol) {
         self.torrentUrls = torrentUrls
@@ -66,17 +68,20 @@ class TorrentAddViewModel: ObservableObject {
     func getTag() -> String { tags.count > 1 ? "\(tags.count)" + " Tags" : (tags.first ?? "Untagged") }
     
     func checkTorrentType() -> Void {
+        guard !hasInitializedTorrentType else { return }
+        hasInitializedTorrentType = true
+
         fileNames = []
         fileContent = [:]
         fileURLs = []
         pendingFileLoads = 0
         isFileLoading = false
         
-        if torrentUrls.isEmpty { return }
+        guard let firstUrl = torrentUrls.first else { return }
         
-        if torrentUrls.first!.absoluteString.contains("magnet") || magnetOverride {
+        if firstUrl.absoluteString.contains("magnet") || magnetOverride {
             self.torrentType = .magnet
-            self.magnetURL = self.torrentUrls.first!.absoluteString
+            self.magnetURL = firstUrl.absoluteString
         } else {
             self.torrentType = .file
             self.fileURLs = self.torrentUrls
@@ -87,42 +92,53 @@ class TorrentAddViewModel: ObservableObject {
     func handleTorrentFile(fileURL: URL) -> Void {
         let isRemote = fileURL.scheme == "https" || fileURL.scheme == "http"
         
-        if fileURL.pathExtension != "torrent" && !isRemote { return }
+        if fileURL.pathExtension.lowercased() != "torrent" && !isRemote { return }
         
         let fileName = fileURL.lastPathComponent
         
-        self.fileNames.append(fileName)
+        if !self.fileNames.contains(fileName) {
+            self.fileNames.append(fileName)
+        }
         
         pendingFileLoads += 1
         isFileLoading = true
         
         if isRemote {
             Task {
+                defer {
+                    self.pendingFileLoads = max(0, self.pendingFileLoads - 1)
+                    if self.pendingFileLoads == 0 {
+                        self.isFileLoading = false
+                    }
+                }
                 do {
                     let (data, _) = try await URLSession.shared.data(from: fileURL)
                     self.fileContent[fileName] = data
                 } catch {
                     AppLogger.log(.error, GeneralErrorPayload(category: .torrents, eventName: "load_remote_torrent_data_failed", errorDescription: error.localizedDescription))
                 }
-                self.pendingFileLoads -= 1
-                if self.pendingFileLoads <= 0 {
-                    self.isFileLoading = false
-                }
             }
         } else {
-            if fileURL.startAccessingSecurityScopedResource() {
-                Task {
-                    do {
-                        let data = try Data(contentsOf: fileURL)
-                        self.fileContent[fileName] = data
-                    } catch {
-                        AppLogger.log(.error, GeneralErrorPayload(category: .torrents, eventName: "load_local_torrent_data_failed", errorDescription: error.localizedDescription))
+            let didStartAccessing = fileURL.startAccessingSecurityScopedResource()
+            Task {
+                defer {
+                    if didStartAccessing {
+                        fileURL.stopAccessingSecurityScopedResource()
                     }
-                    self.pendingFileLoads -= 1
-                    if self.pendingFileLoads <= 0 {
+                    self.pendingFileLoads = max(0, self.pendingFileLoads - 1)
+                    if self.pendingFileLoads == 0 {
                         self.isFileLoading = false
                     }
-                    fileURL.stopAccessingSecurityScopedResource()
+                }
+                do {
+                    let data = try await Task.detached(priority: .userInitiated) {
+                        try Data(contentsOf: fileURL)
+                    }.value
+                    self.fileContent[fileName] = data
+                } catch {
+                    self.fileNames.removeAll { $0 == fileName }
+                    AppLogger.log(.error, GeneralErrorPayload(category: .torrents, eventName: "load_local_torrent_data_failed", errorDescription: error.localizedDescription))
+                    self.activeError = .invalidFileOrMagnet
                 }
             }
         }
@@ -214,7 +230,8 @@ class TorrentAddViewModel: ObservableObject {
     }
     
     func getSavePath() {
-        if(!self.savePath.isEmpty) { return }
+        guard !hasFetchedSavePath, self.savePath.isEmpty else { return }
+        hasFetchedSavePath = true
         
         Task {
             do {
