@@ -16,6 +16,9 @@ class qBitData: ObservableObject {
     @Published var upTransferData: [TransferInfo] = []
     @Published var connectionStatus: ConnectionStatus = .connected
     let cacheManager = TorrentCacheManager()
+
+    static let offlineFailureThreshold = 3
+    private(set) var consecutiveFailures = 0
     
     private var pollingTask: Task<Void, Never>?
     private var fetchInterval: UInt64 = 2_000_000_000 // 2 seconds
@@ -73,6 +76,13 @@ class qBitData: ObservableObject {
         }
         self.serverState = nil
     }
+
+    func resetConnectionState() {
+        consecutiveFailures = 0
+        if connectionStatus != .connected {
+            connectionStatus = .connected
+        }
+    }
     
     nonisolated private func fetchMainData(client: TorrentClientProtocol, currentRid: Int) async throws -> MainData {
         return try await client.getMainData(rid: currentRid)
@@ -80,6 +90,7 @@ class qBitData: ObservableObject {
     
     func getMainData() async {
         guard let client = ServersHelper.shared.client, ServersHelper.shared.isLoggedIn else {
+            consecutiveFailures = 0
             if self.connectionStatus != .connected {
                 self.connectionStatus = .connected
             }
@@ -111,26 +122,39 @@ class qBitData: ObservableObject {
                 self.latestDlSpeed = partialServerState.dl_info_speed ?? 0
                 self.latestUpSpeed = partialServerState.up_info_speed ?? 0
             }
+            self.consecutiveFailures = 0
             self.connectionStatus = .connected
         } catch {
+            if error is CancellationError || (error as? URLError)?.code == .cancelled {
+                return
+            }
+
             AppLogger.log(.error, GeneralErrorPayload(category: .system, eventName: "telemetry_fetch_failed", errorDescription: error.localizedDescription))
-            
-            self.latestDlSpeed = 0
-            self.latestUpSpeed = 0
-            self.rid = 0 // Reset rid on network failure to force full update on recovery
             
             if let networkError = error as? NetworkError, networkError == .unauthorized {
                 do {
                     try await ServersHelper.shared.reauthenticate()
+                    self.consecutiveFailures = 0
+                    self.rid = 0
+                    self.connectionStatus = .connected
+                    return
                 } catch {
                     // Silent reauth failed. Permanent failure is handled in reauthenticate()
                 }
-            } else if self.connectionStatus == .offline {
+            }
+
+            self.consecutiveFailures += 1
+            if self.connectionStatus == .offline {
                 // Already offline — attempt recovery by creating a fresh URLSession client
                 await ServersHelper.shared.refreshClient()
             }
-            
-            self.connectionStatus = .offline
+
+            if self.consecutiveFailures >= Self.offlineFailureThreshold {
+                self.latestDlSpeed = 0
+                self.latestUpSpeed = 0
+                self.rid = 0 // Reset rid on sustained failure to force full update on recovery
+                self.connectionStatus = .offline
+            }
         }
     }
     

@@ -142,6 +142,7 @@ class ServersHelper: ObservableObject {
         qBitData.shared.cacheManager.torrents = [:]
         qBitData.shared.rid = 0
         qBitData.shared.resetTransferHistory()
+        qBitData.shared.resetConnectionState()
         
         RSSNodeViewModel.shared.rssRootNode = RSSNode()
         
@@ -208,7 +209,7 @@ class ServersHelper: ObservableObject {
                     }
                     
                     group.addTask {
-                        try await Task.sleep(nanoseconds: 3_000_000_000) // 3 seconds
+                        try await Task.sleep(nanoseconds: 10_000_000_000) // 10 seconds
                         throw NetworkError.timeout
                     }
                     
