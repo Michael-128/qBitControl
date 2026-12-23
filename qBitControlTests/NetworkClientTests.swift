@@ -350,4 +350,68 @@ final class NetworkClientTests: XCTestCase {
             XCTAssertFalse(error.errorDescription?.isEmpty ?? true, "\(error) error description should not be empty")
         }
     }
+
+    func testFormURLEncodedBody_EncodesReservedCharacters() {
+        let rawPath = #"News\https://example.com/rss.php?cat=1+2&key=a=b c"#
+        let body = NetworkClient.formURLEncodedBody(from: [URLQueryItem(name: "path", value: rawPath)])
+
+        XCTAssertTrue(body.hasPrefix("path="))
+        let encodedValue = String(body.dropFirst("path=".count))
+        XCTAssertFalse(encodedValue.contains("+"))
+        XCTAssertFalse(encodedValue.contains("&"))
+        XCTAssertFalse(encodedValue.contains("="))
+        XCTAssertFalse(encodedValue.contains(#"\"#))
+        XCTAssertFalse(encodedValue.contains(" "))
+        XCTAssertTrue(encodedValue.contains("%2B"))
+        XCTAssertTrue(encodedValue.contains("%26"))
+        XCTAssertTrue(encodedValue.contains("%3D"))
+        XCTAssertTrue(encodedValue.contains("%5C"))
+        XCTAssertTrue(encodedValue.contains("%20"))
+    }
+
+    func testRSSRemoveItem_EncodesPathWithPlusAndAmpersand() async throws {
+        var capturedRequest: URLRequest?
+        MockURLProtocol.requestHandler = { request in
+            capturedRequest = request
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, Data())
+        }
+
+        let networkClient = NetworkClient(baseURL: baseURL, basicAuth: nil, session: mockSession)
+        let client = qBittorrentClient(networkClient: networkClient)
+        let feedPath = #"Folder\https://tracker.example/rss?a=1+2&b=3"#
+
+        try await client.addRSSRemoveItem(path: feedPath)
+
+        let request = try XCTUnwrap(capturedRequest)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/v2/rss/removeItem")
+        let bodyData = try XCTUnwrap(getBodyData(from: request))
+        let bodyString = try XCTUnwrap(String(data: bodyData, encoding: .utf8))
+        XCTAssertTrue(bodyString.hasPrefix("path="))
+        XCTAssertFalse(bodyString.contains("+"))
+        XCTAssertTrue(bodyString.contains("%2B"))
+        XCTAssertTrue(bodyString.contains("%26"))
+    }
+
+    func testRSSRefreshItem_SendsItemPathParameter() async throws {
+        var capturedRequest: URLRequest?
+        MockURLProtocol.requestHandler = { request in
+            capturedRequest = request
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, Data())
+        }
+
+        let networkClient = NetworkClient(baseURL: baseURL, basicAuth: nil, session: mockSession)
+        let client = qBittorrentClient(networkClient: networkClient)
+
+        try await client.addRSSRefreshItem(path: #"News\Feed"#)
+
+        let request = try XCTUnwrap(capturedRequest)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/v2/rss/refreshItem")
+        let bodyData = try XCTUnwrap(getBodyData(from: request))
+        let bodyString = try XCTUnwrap(String(data: bodyData, encoding: .utf8))
+        XCTAssertEqual(bodyString, "itemPath=News%5CFeed")
+    }
 }

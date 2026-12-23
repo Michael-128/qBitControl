@@ -83,6 +83,21 @@ actor NetworkClient {
         }
     }
 
+    private static let formURLEncodedAllowedCharacters: CharacterSet = {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        return allowed
+    }()
+
+    static func formURLEncodedBody(from queryItems: [URLQueryItem]) -> String {
+        queryItems.map { item in
+            let encodedName = item.name.addingPercentEncoding(withAllowedCharacters: formURLEncodedAllowedCharacters) ?? item.name
+            let rawValue = item.value ?? ""
+            let encodedValue = rawValue.addingPercentEncoding(withAllowedCharacters: formURLEncodedAllowedCharacters) ?? rawValue
+            return "\(encodedName)=\(encodedValue)"
+        }.joined(separator: "&")
+    }
+
     /// Sends an HTTP request and decodes the response to a generic `Decodable` type.
     /// - Parameters:
     ///   - path: The URL path relative to the base URL.
@@ -108,15 +123,9 @@ actor NetworkClient {
             request.httpMethod = "GET"
         } else {
             request.httpMethod = "POST"
-            
-            var urlComponents = URLComponents()
-            urlComponents.queryItems = queryItems
-            if let bodyString = urlComponents.string {
-                // Strips the leading '?' from the URLComponents string representation
-                let bodyPayload = bodyString.hasPrefix("?") ? String(bodyString.dropFirst()) : bodyString
-                request.httpBody = bodyPayload.data(using: .utf8)
-                request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-            }
+            let bodyPayload = Self.formURLEncodedBody(from: queryItems)
+            request.httpBody = bodyPayload.data(using: .utf8)
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         }
 
         // 3. Configure request headers
